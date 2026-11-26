@@ -50,6 +50,29 @@ function niceTicks(lo,hi,n=5){
   const raw=(hi-lo)/(n-1),steps=[0.5,1,2,2.5,5,10,20,25,50],st=steps.find(s=>s>=raw)||50;
   const a=Math.floor(lo/st)*st,b=Math.ceil(hi/st)*st,t=[];for(let v=a;v<=b+1e-9;v+=st)t.push(Math.round(v*100)/100);return t;
 }
+/* 점 위 숫자 자리 정하기: 위/아래, 안 되면 한 칸 더 멀리 — 다른 숫자·다른 점과 겹치지 않는 자리를 골라요 */
+function placeLabels(ctx,pts,font){
+  ctx.font=font;
+  const H=12,STEP=H+3;
+  const ov=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
+  const dots=pts.map(p=>({x1:p.x-5,x2:p.x+5,y1:p.y-5,y2:p.y+5}));
+  const placed=[],res=new Array(pts.length);
+  const order=pts.map((p,i)=>i).sort((a,b)=>pts[a].x-pts[b].x||pts[a].y-pts[b].y);
+  order.forEach(i=>{
+    const p=pts[i],w=ctx.measureText(p.s).width+3;
+    const cands=[];for(let l=0;l<=4;l++){cands.push([-8-l*STEP,l],[18+l*STEP,l]);}
+    let best=null;
+    cands.forEach(([dy,lv],ci)=>{
+      const by=p.y+dy,box={x1:p.x-w/2,x2:p.x+w/2,y1:by-H+1,y2:by+3};
+      let cost=lv*6+(dy>0?.5:0);
+      placed.forEach(b=>{cost+=ov(box,b)*6;});
+      dots.forEach((d,j)=>{cost+=ov(box,d)*(j===i?4:8);});
+      if(!best||cost<best.cost)best={cost,dy,lv,box};
+    });
+    placed.push(best.box);res[i]=best;
+  });
+  return res;
+}
 function vecPath(ctx,o,color){ctx.save();ctx.translate(o.x,o.y);ctx.fillStyle=color;ctx.fill(new Path2D(o.d),'evenodd');ctx.restore();}
 
 /* data = {name, dived, pbStroke, pb, target, date, nth, dry:[{cat,name,level,desc,target,actual}], swim:{dates:[], series:[{label,vals:[],target}]}, prep:[], comment, badges} */
@@ -210,13 +233,21 @@ async function render(data){
     ticks.forEach(t=>{hline(ctx,SL,SR,y(t),'rgba(255,255,255,.42)',1.2);T(ctx,String(t),SL-8,y(t)+3.5,`700 9.5px ${FN.ko}`,WHITE,'right');});
     sw.dates.forEach((d,i)=>{vline(ctx,xs(i),ST,SB,'rgba(255,255,255,.3)',1.2);T(ctx,d,xs(i),SB+25,`700 10px ${FN.ko}`,WHITE,'center');});
     T(ctx,'TARGET',xs(sw.dates.length),SB+25,`700 10px ${FN.ko}`,WHITE,'center');
+    const LB=[];  // 점 위 숫자들 — 한꺼번에 모아서 서로 안 겹치게 자리를 정해요
     sw.series.forEach((s,si)=>{
       const col=SERIES_COL[si%4];ctx.strokeStyle=col;ctx.lineWidth=2.3;ctx.lineJoin='round';ctx.beginPath();let st=false;
       s.vals.forEach((v,i)=>{if(v==null)return;if(!st){ctx.moveTo(xs(i),y(v));st=true;}else ctx.lineTo(xs(i),y(v));});ctx.stroke();
       s.vals.forEach((v,i)=>{if(v==null)return;ctx.fillStyle=col;ctx.beginPath();ctx.arc(xs(i),y(v),4.2,0,7);ctx.fill();
-        T(ctx,(Math.round(v*10)/10).toFixed(1),xs(i),y(v)+(si%2?18:-8),`800 italic 14px ${FN.ko}`,WHITE,'center');});
+        LB.push({x:xs(i),y:y(v),s:(Math.round(v*10)/10).toFixed(1),si});});
       if(s.target!=null){const x=xs(sw.dates.length);ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y(s.target),4.2,0,7);ctx.fill();
-        T(ctx,(+s.target).toFixed(1),x,y(s.target)+(si%2?18:-8),`800 italic 14px ${FN.ko}`,WHITE,'center');}
+        LB.push({x,y:y(s.target),s:(+s.target).toFixed(1),si});}
+    });
+    placeLabels(ctx,LB,`800 italic 14px ${FN.ko}`).forEach((r,i)=>{
+      const p=LB[i];
+      if(r.lv>0){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(p.x,p.y+(r.dy<0?-5:5));ctx.lineTo(p.x,r.dy<0?r.box.y2+1:r.box.y1-1);ctx.stroke();}
+      ctx.font=`800 italic 14px ${FN.ko}`;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+      ctx.lineWidth=3.2;ctx.strokeStyle='rgba(0,24,34,.85)';ctx.strokeText(p.s,p.x,p.y+r.dy);
+      ctx.fillStyle=WHITE;ctx.fillText(p.s,p.x,p.y+r.dy);
     });
   }
   // 이번 수업에서 받은 배지

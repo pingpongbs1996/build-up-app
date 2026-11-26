@@ -1,3 +1,4 @@
+@font-face{font-family:'Nanum Brush Script';src:url('NanumBrush.otf') format('opentype');font-weight:400;font-style:normal;font-display:swap}
 /* BUILD UP: deep green canvas, gold as the single accent (from the logo). Level colors only on the exercise history chart. */
 :root{
   --bg:#09201a;--panel:#0f2d24;--panel-2:#16392d;--line:#2a5646;

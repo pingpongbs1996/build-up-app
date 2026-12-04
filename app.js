@@ -292,20 +292,21 @@ function dryHtml(){
   const ns=F.month.dry_sets;
   const rest=D.exList.filter(e=>!F.keys.includes(e.key));
   const addBox=F.writer==='staff'&&rest.length?`<section class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="muted small" for="addex-k" style="margin:0">종목 추가</label><select id="addex-k" class="mini-in" style="width:auto;text-align:left">${rest.map(e=>`<option value="${e.key}">${esc(exLabel(e))}</option>`).join('')}</select><button type="button" class="btn sm" data-act="addexrow">추가</button></div><div class="muted small" style="margin-top:6px">이 회원의 이 수업에만 더해져요. 값을 넣고 저장하면 기록에 남아요.</div></section>`:'';
-  if(!F.keys.length)return `<div class="empty">${esc(F.cfg.stroke)} 종목이 아직 정해지지 않았어요.</div>${addBox}`;
+  const stBar=F.writer==='staff'?`<section class="card"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted small" style="margin-right:4px">이번 달 영법</span>${STROKES.map(s=>`<button type="button" class="btn sm ${s===F.cfg.stroke?'':'ghost'}" data-act="dstroke" data-s="${s}" aria-pressed="${s===F.cfg.stroke}">${s}</button>`).join('')}</div><div class="muted small" style="margin-top:6px">영법을 바꾸면 이 회원의 이번 달 지상운동 종목이 그 영법 기준으로 바뀌어요. 추가한 종목은 그대로 남아요.</div></section>`:'';
+  if(!F.keys.length)return `${stBar}<div class="empty">${esc(F.cfg.stroke)} 종목이 아직 정해지지 않았어요.</div>${addBox}`;
   const head=`<div class="srow2"><span></span><div class="sghead">${Array.from({length:ns},(_,i)=>`<span>${i+1}세트</span>`).join('')}</div><span></span></div>`;
   const sum=F.keys.map(k=>{const e=D.ex[k];return `<div class="srow2"><span>${esc(exLabel(e))}</span><div class="segtrack">${Array.from({length:ns},(_,i)=>`<div class="sg"><i data-sf="${k}-${i}"></i><em data-so="${k}-${i}"></em></div>`).join('')}</div><span data-sval="${k}"></span></div>`;}).join('');
   const cards=F.keys.map(k=>{
     const e=D.ex[k],d=F.draft.dry[k],open=!!S.open[k];
     const inputs=d.sets.map((_,i)=>`<div><div class="setlabel">${i+1}세트</div><div class="stepper"><button type="button" data-act="step" data-k="${k}" data-i="${i}" data-d="-1" aria-label="${esc(e.name)} ${i+1}세트 1 줄이기">−</button><input class="num f-in" data-kind="dry" data-k="${k}" data-i="${i}" type="number" inputmode="numeric" min="0" placeholder="-" value="${esc(d.sets[i])}" aria-label="${esc(e.name)} ${i+1}세트 개수"><button type="button" data-act="step" data-k="${k}" data-i="${i}" data-d="1" aria-label="${esc(e.name)} ${i+1}세트 1 늘리기">+</button></div></div>`).join('');
-    return `<article class="card ex"><header><div><h3>${esc(exLabel(e))}${F.base.includes(k)?'':' <span class="chip">추가</span>'}</h3></div>
+    return `<article class="card ex"><header><div><h3>${esc(exLabel(e))}${F.base.includes(k)?'':' <span class="chip">추가</span>'}${(!F.base.includes(k)&&F.writer==='staff')?` <button type="button" class="btn ghost sm" data-act="rmex" data-k="${k}" aria-label="${esc(exLabel(e))} 종목 삭제">삭제</button>`:''}</h3></div>
       <div class="lvwrap"><span class="lvlab">Lv</span><div class="lvseg" role="group" aria-label="${esc(e.name)} 레벨">${[1,2,3,4,5].map(l=>`<button type="button" class="lvbtn ${l===+d.lv?'on':''}" data-act="lv" data-k="${k}" data-lv="${l}" aria-pressed="${l===+d.lv}">${l}</button>`).join('')}</div></div></header>
       <div class="tgt">Lv.<span data-lvt="${k}">${d.lv}</span> 목표 <b data-tgt="${k}">${e.targets[d.lv]}</b>개 × ${ns}세트<span class="lvd" data-lvd="${k}">${lvDesc(e,d.lv)?' · '+esc(lvDesc(e,d.lv)):''}</span></div>
       ${(F.mem.dry[F.sid]&&F.mem.dry[F.sid][k]&&F.mem.dry[F.sid][k].note)?`<div class="note">메모: ${esc(F.mem.dry[F.sid][k].note)}</div>`:''}<div class="sets">${inputs}</div><div class="dlt" data-delta="${k}"></div>
       <button type="button" class="more" data-act="hist" data-k="${k}" aria-expanded="${open}"><span>그동안의 변화 보기</span><span class="arr">▾</span></button>
       <div class="hpanel" data-hp="${k}" ${open?'':'hidden'}>${rngHtml()}<div class="legend" data-dl="${k}"></div><div class="dchart" data-dc="${k}"></div></div></article>`;
   }).join('');
-  return `<section class="card sum"><h2>오늘 달성 (세트별 · 합계 / 목표)</h2>${head}${sum}</section><div class="exlist">${cards}</div>${addBox}`;
+  return `${stBar}<section class="card sum"><h2>오늘 달성 (세트별 · 합계 / 목표)</h2>${head}${sum}</section><div class="exlist">${cards}</div>${addBox}`;
 }
 function dryDelta(k){
   const d=F.draft.dry[k],p=prevDry(F.mem,k,F.ses.date),t=sumSets(d.sets),lv=+d.lv;
@@ -458,6 +459,7 @@ async function saveForm(){
   try{
     const mid=F.profile.id,dry=[],swim=[],delDry=[],delSw=[],exD=F.mem.dry[F.sid]||{},exS=F.mem.swim[F.sid]||{};
     F.keys.forEach(k=>{const d=F.draft.dry[k];if(d.sets.some(valid))dry.push({member_id:mid,session_id:F.sid,exercise_key:k,level:+d.lv,sets:d.sets.map(x=>valid(x)?+x:null)});else if(exD[k])delDry.push(k);});
+    if(F.removed)F.removed.forEach(k=>{if(exD[k]&&!delDry.includes(k)&&!dry.some(r=>r.exercise_key===k))delDry.push(k);});
     PAIRS[F.pair].forEach(n=>{const s=F.draft.swim[n];if(s.some(valid))swim.push({member_id:mid,session_id:F.sid,series:n,stroke:F.istroke,sets:s.map(x=>valid(x)?+x:null)});else if(exS[n])delSw.push(n);});
     if(F.pairChanged){const other=PAIRS[F.pair==='A'?'B':'A'];other.forEach(n=>{if(exS[n])delSw.push(n);});}
     // 이 수업의 다른 영법 기록이 남아 있으면 새 영법으로 맞춰요
@@ -780,9 +782,27 @@ const H={
     box.innerHTML=`<section class="card" style="margin-bottom:12px"><img class="repimg" src="${url}" alt="${esc(profile.name)} 님 ${fmt(ses.date)} 수업 리포트"><div class="row" style="margin-top:10px"><a class="btn sm" href="${url}" download="BUILDUP_${esc(profile.name)}_${ses.date}.png">PNG로 저장</a><span class="muted small">폰에서는 이미지를 길게 눌러 저장할 수도 있어요</span></div></section>`;
   },
   setpair(t){F.pair=t.dataset.p;F.pairChanged=true;F.draft.swim=swimDraft(F.mem,F.sid,F.month,F.pair);renderForm();},
+  rmex(t){
+    const k=t.dataset.k;if(!k||F.base.includes(k))return;
+    const saved=F.mem.dry[F.sid]&&F.mem.dry[F.sid][k];
+    if(saved&&!confirm('이 종목의 저장된 기록도 삭제돼요. 삭제할까요?'))return;
+    F.keys=F.keys.filter(x=>x!==k);delete F.draft.dry[k];(F.removed=F.removed||new Set()).add(k);renderForm();
+    toast(saved?'삭제했어요. 저장을 눌러야 기록에서 지워져요':'삭제했어요');
+  },
+  async dstroke(t){
+    const st=t.dataset.s;if(!st||st===F.cfg.stroke)return;
+    try{
+      const extras=F.keys.filter(k=>!F.base.includes(k));
+      await saveMM(F.profile.id,F.month.id,{stroke:st});
+      F.cfg=cfgOf(F.mem,F.month.id);F.base=keysFor(F.month,st);
+      F.keys=[...F.base,...extras.filter(k=>!F.base.includes(k))];
+      F.keys.forEach(k=>{if(!F.draft.dry[k]){const p=prevDry(F.mem,k,F.ses.date);F.draft.dry[k]={lv:p?p.rec.level:1,sets:Array.from({length:F.month.dry_sets},()=>'')};}});
+      renderForm();toast(st+'로 바꿨어요');
+    }catch(e){console.error(e);toast(niceErr(e),true);}
+  },
   addexrow(){
     const k=($('#addex-k')||{}).value;if(!k||F.keys.includes(k))return;
-    const p=prevDry(F.mem,k,F.ses.date);F.keys.push(k);
+    const p=prevDry(F.mem,k,F.ses.date);F.keys.push(k);if(F.removed)F.removed.delete(k);
     F.draft.dry[k]={lv:p?p.rec.level:1,sets:Array.from({length:F.month.dry_sets},()=>'')};renderForm();
   },
   mfstroke(t){S.st.form.sst=t.dataset.s;return renderStaff();},
